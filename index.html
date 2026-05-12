@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Developer Skills Universe</title>
+<style>
+:root{
+  --bg:#0a0a14;--surface:#12121e;--border:#2a2a4a;
+  --text:#d0d0e0;--text-dim:#8888aa;
+  --accent:#ffd700;--accent2:#ff6b00;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI','Noto Sans TC',sans-serif;overflow:hidden;height:100vh;width:100vw}
+#header{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(10,10,20,.92);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:12px;backdrop-filter:blur(12px)}
+#header h1{font-size:16px;font-weight:700;background:linear-gradient(135deg,#ffd700,#ff6b00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+#header p{font-size:11px;color:var(--text-dim)}
+#search-box{flex:1;max-width:260px;padding:7px 12px;border-radius:20px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:#fff;font-size:13px;outline:none;transition:border .2s}
+#search-box:focus{border-color:var(--accent)}
+#search-box::placeholder{color:var(--text-dim)}
+#controls{display:flex;gap:6px;margin-left:auto}
+#controls button{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text-dim);font-size:11px;cursor:pointer;transition:all .15s}
+#controls button:hover{background:rgba(255,255,255,.12);color:#fff}
+#controls button.active{background:rgba(255,215,0,.15);border-color:var(--accent);color:var(--accent)}
+#canvas{display:block;width:100%;height:100vh}
+#tooltip{position:fixed;z-index:200;background:rgba(12,12,24,.96);border:1px solid var(--border);border-radius:10px;padding:12px 14px;pointer-events:none;opacity:0;transition:opacity .15s;max-width:260px;backdrop-filter:blur(10px)}
+#tooltip.show{opacity:1}
+#tooltip .tt-name{font-size:14px;font-weight:700;margin-bottom:4px}
+#tooltip .tt-cat{font-size:10px;padding:2px 8px;border-radius:8px;display:inline-block;margin-bottom:6px}
+#tooltip .tt-desc{font-size:11px;color:var(--text-dim);line-height:1.5}
+#tooltip .tt-level{margin-top:6px;font-size:11px}
+#detail-panel{position:fixed;right:-380px;top:0;bottom:0;width:360px;background:rgba(12,12,20,.97);border-left:1px solid var(--border);z-index:150;padding:60px 20px 20px;overflow-y:auto;transition:right .3s cubic-bezier(.4,0,.2,1);backdrop-filter:blur(12px)}
+#detail-panel.open{right:0}
+#detail-panel .dp-close{position:absolute;top:14px;right:14px;background:none;border:none;color:var(--text-dim);font-size:22px;cursor:pointer;padding:4px 8px}
+#detail-panel .dp-close:hover{color:#fff}
+#detail-panel .dp-name{font-size:22px;font-weight:700;margin-bottom:4px}
+#detail-panel .dp-cat{font-size:11px;padding:3px 10px;border-radius:10px;display:inline-block;margin-bottom:16px}
+#detail-panel .dp-desc{font-size:13px;color:var(--text-dim);line-height:1.7;margin-bottom:20px}
+#detail-panel .dp-levels{margin-bottom:20px}
+#detail-panel .dp-levels h3{font-size:13px;margin-bottom:8px;color:var(--text-dim)}
+.level-bar{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px}
+.level-bar .fill{height:8px;border-radius:4px;transition:width .3s}
+.level-bar .label{width:50px;color:var(--text-dim)}
+.level-bar .pct{color:var(--accent);font-weight:600}
+#detail-panel .dp-related h3{font-size:13px;margin-bottom:8px;color:var(--text-dim)}
+.dp-related-item{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;border-bottom:1px solid rgba(255,255,255,.04)}
+.dp-related-item .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+#legend{position:fixed;bottom:12px;left:12px;z-index:100;background:rgba(12,12,20,.9);border:1px solid var(--border);border-radius:10px;padding:10px 14px;backdrop-filter:blur(10px)}
+#legend h3{font-size:11px;color:var(--text-dim);margin-bottom:6px}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:11px;margin-bottom:3px}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+#stats{position:fixed;bottom:12px;right:12px;z-index:100;background:rgba(12,12,20,.9);border:1px solid var(--border);border-radius:10px;padding:10px 14px;display:flex;gap:16px;backdrop-filter:blur(10px)}
+#stats .stat{text-align:center}
+#stats .stat .num{font-size:18px;font-weight:700;color:var(--accent)}
+#stats .stat .label{font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px}
+#instructions{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);z-index:100;background:rgba(12,12,20,.85);border:1px solid var(--border);border-radius:20px;padding:6px 16px;font-size:11px;color:var(--text-dim);pointer-events:none;transition:opacity 1s}
+@media(max-width:600px){
+  #header{padding:8px 10px;gap:8px}
+  #header h1{font-size:14px}
+  #search-box{max-width:120px;padding:6px 10px;font-size:12px}
+  #legend{display:none}
+  #stats{bottom:8px;right:8px;gap:10px;padding:8px 10px}
+  #stats .stat .num{font-size:14px}
+  #detail-panel{width:100vw;right:-100vw}
+}
+</style>
+</head>
+<body>
+<div id="header">
+  <div>
+    <h1>🌌 Developer Skills Universe</h1>
+    <p>探索開發者技能的星空宇宙</p>
+  </div>
+  <input type="text" id="search-box" placeholder="🔍 搜尋技能..." autocomplete="off">
+  <div id="controls">
+    <button id="btn-reset">重置視角</button>
+    <button id="btn-labels" class="active">標籤</button>
+  </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<div id="tooltip">
+  <div class="tt-name"></div>
+  <div class="tt-cat"></div>
+  <div class="tt-desc"></div>
+  <div class="tt-level"></div>
+</div>
+
+<div id="detail-panel">
+  <button class="dp-close" id="dp-close">&times;</button>
+  <div class="dp-name"></div>
+  <div class="dp-cat"></div>
+  <div class="dp-desc"></div>
+  <div class="dp-levels">
+    <h3>📊 技能等級</h3>
+  </div>
+  <div class="dp-related">
+    <h3>🔗 相關技能</h3>
+  </div>
+</div>
+
+<div id="legend"></div>
+<div id="stats">
+  <div class="stat"><div class="num" id="stat-nodes">0</div><div class="label">技能</div></div>
+  <div class="stat"><div class="num" id="stat-edges">0</div><div class="label">關聯</div></div>
+  <div class="stat"><div class="num" id="stat-cats">0</div><div class="label">分類</div></div>
+</div>
+<div id="instructions">🖱️ 滾輪縮放 ｜ 拖曳平移 ｜ 點擊節點查看詳情 ｜ 搜尋篩選</div>
+
+<script>
+// ============================================================
+// DATA: Developer Skills Universe
+// ============================================================
+const CATEGORIES = {
+  frontend:      { name:'前端',       color:'#4fc3f7', emoji:'🎨' },
+  backend:       { name:'後端',       color:'#81c784', emoji:'⚙️' },
+  database:      { name:'資料庫',     color:'#ffb74d', emoji:'🗄️' },
+  devops:        { name:'DevOps',     color:'#e57373', emoji:'🚀' },
+  aimml:         { name:'AI / ML',    color:'#ba68c8', emoji:'🧠' },
+  mobile:        { name:'行動開發',   color:'#4dd0e1', emoji:'📱' },
+  language:      { name:'程式語言',   color:'#ffd54f', emoji:'💻' },
+  security:      { name:'資安',       color:'#ef5350', emoji:'🔒' },
+  design:        { name:'UI/UX 設計', color:'#f48fb1', emoji:'✨' },
+  testing:       { name:'測試',       color:'#90a4ae', emoji:'🧪' },
+};
+
+const NODES = [
+  // 程式語言
+  {id:'javascript',   label:'JavaScript',   cat:'language',    desc:'前端與後端都愛的全端語言，Node.js 讓它無所不在', levels:{beginner:35, intermediate:50, advanced:85}},
+  {id:'typescript',   label:'TypeScript',   cat:'language',    desc:'JavaScript 的超集，加上型別系統讓大型專案更可靠', levels:{beginner:30, intermediate:45, advanced:80}},
+  {id:'python',       label:'Python',       cat:'language',    desc:'AI/ML、資料科學、自動化的一站式語言', levels:{beginner:40, intermediate:55, advanced:90}},
+  {id:'go',           label:'Go',           cat:'language',    desc:'Google 開發的高效後端語言，並發模型簡潔強大', levels:{beginner:15, intermediate:30, advanced:60}},
+  {id:'rust',         label:'Rust',         cat:'language',    desc:'記憶體安全的系統級語言，性能媲美 C++', levels:{beginner:8, intermediate:20, advanced:50}},
+  {id:'java',         label:'Java',         cat:'language',    desc:'企業級後端的基石，Spring 生態系龐大', levels:{beginner:20, intermediate:35, advanced:70}},
+  {id:'csharp',       label:'C#',           cat:'language',    desc:'Unity 遊戲開發 + .NET 企業應用的主力', levels:{beginner:15, intermediate:25, advanced:55}},
+  {id:'php',          label:'PHP',          cat:'language',    desc:'伺服器端網頁程式的元老，Laravel 讓它煥然一新', levels:{beginner:10, intermediate:20, advanced:45}},
+  {id:'swift',        label:'Swift',        cat:'language',    desc:'Apple 生態的行動開發語言，iOS/macOS 首選', levels:{beginner:5, intermediate:15, advanced:40}},
+  {id:'kotlin',       label:'Kotlin',       cat:'language',    desc:'Android 官方推薦語言，簡潔現代', levels:{beginner:5, intermediate:15, advanced:35}},
+  {id:'dart',         label:'Dart',         cat:'language',    desc:'Flutter 的靈魂語言，跨平台行動開發利器', levels:{beginner:5, intermediate:12, advanced:30}},
+  {id:'sql',          label:'SQL',          cat:'language',    desc:'資料庫查詢的通用語言，每位開發者必備', levels:{beginner:25, intermediate:35, advanced:60}},
+  {id:'shell',        label:'Shell/CLI',    cat:'language',    desc:'自動化腳本和系統管理的瑞士刀', levels:{beginner:10, intermediate:20, advanced:50}},
+  {id:'markdown',     label:'Markdown',     cat:'language',    desc:'輕量級標記語言，文件撰寫的通用格式', levels:{beginner:45, intermediate:10, advanced:10}},
+
+  // 前端
+  {id:'react',        label:'React',        cat:'frontend',    desc:'Meta 開發的 UI 函式庫，元件化開發的標竿', levels:{beginner:20, intermediate:35, advanced:75}},
+  {id:'vue',          label:'Vue.js',       cat:'frontend',    desc:'渐进式 JavaScript 框架，易上手且功能強大', levels:{beginner:15, intermediate:25, advanced:55}},
+  {id:'svelte',       label:'Svelte',       cat:'frontend',    desc:'編譯時框架，零運行時開銷的新一代前端', levels:{beginner:8, intermediate:12, advanced:30}},
+  {id:'angular',      label:'Angular',      cat:'frontend',    desc:'Google 的全功能框架，企業級前端方案', levels:{beginner:10, intermediate:15, advanced:40}},
+  {id:'html',         label:'HTML5',        cat:'frontend',    desc:'網頁的骨架，语义化標籤是現代標準', levels:{beginner:50, intermediate:20, advanced:40}},
+  {id:'css',          label:'CSS3',         cat:'frontend',    desc:'樣式與動畫的語言，Flexbox + Grid 改變一切', levels:{beginner:40, intermediate:30, advanced:65}},
+  {id:'tailwind',     label:'Tailwind CSS', cat:'frontend',    desc:'Utility-first CSS 框架，快速構建現代 UI', levels:{beginner:12, intermediate:20, advanced:45}},
+  {id:'nextjs',       label:'Next.js',      cat:'frontend',    desc:'React 的生產級框架，SSR/SSG 一站式解決', levels:{beginner:8, intermediate:15, advanced:35}},
+  {id:'webpack',      label:'Webpack',      cat:'frontend',    desc:'模組打包工具，前端工程化的基礎設施', levels:{beginner:5, intermediate:10, advanced:25}},
+
+  // 後端
+  {id:'node',         label:'Node.js',      cat:'backend',     desc:'JavaScript 伺服器端運行環境，事件驅動非同步', levels:{beginner:18, intermediate:30, advanced:65}},
+  {id:'django',       label:'Django',       cat:'backend',     desc:'Python 全功能 Web 框架，內建 ORM + Admin', levels:{beginner:8, intermediate:15, advanced:40}},
+  {id:'flask',        label:'Flask',        cat:'backend',     desc:'Python 輕量級框架，微服務和 API 開發首選', levels:{beginner:10, intermediate:18, advanced:35}},
+  {id:'fastapi',      label:'FastAPI',      cat:'backend',     desc:'現代 Python API 框架，自動文件 + 型別檢查', levels:{beginner:5, intermediate:10, advanced:30}},
+  {id:'express',      label:'Express',      cat:'backend',     desc:'Node.js 最流行的 Web 框架，簡潔靈活', levels:{beginner:10, intermediate:18, advanced:40}},
+  {id:'gin',          label:'Gin',          cat:'backend',     desc:'Go 高效 HTTP 框架，HTTP 路由性能卓越', levels:{beginner:3, intermediate:8, advanced:20}},
+  {id:'spring',       label:'Spring Boot',  cat:'backend',     desc:'Java 企業開發的絕對王者，生態最完整', levels:{beginner:5, intermediate:10, advanced:35}},
+  {id:'grpc',         label:'gRPC',         cat:'backend',     desc:'Google 的遠端過程呼叫框架，高效 IPC', levels:{beginner:3, intermediate:8, advanced:20}},
+
+  // 資料庫
+  {id:'postgres',     label:'PostgreSQL',   cat:'database',    desc:'最先進的開源關聯式資料庫，功能完整且可靠', levels:{beginner:10, intermediate:18, advanced:45}},
+  {id:'mysql',        label:'MySQL',        cat:'database',    desc:'最流行的開源關係型資料庫，Web 應用標配', levels:{beginner:15, intermediate:25, advanced:50}},
+  {id:'mongodb',      label:'MongoDB',      cat:'database',    desc:'文件型 NoSQL 資料庫，靈活的文件模型', levels:{beginner:8, intermediate:15, advanced:35}},
+  {id:'redis',        label:'Redis',        cat:'database',    desc:'記憶體資料結構儲存，快取和訊息佇列利器', levels:{beginner:5, intermediate:12, advanced:30}},
+  {id:'sqlite',       label:'SQLite',       cat:'database',    desc:'輕量級嵌入式資料庫，零配置嵌入式方案', levels:{beginner:10, intermediate:10, advanced:20}},
+
+  // DevOps
+  {id:'docker',       label:'Docker',       cat:'devops',      desc:'容器化標竿，一次建構隨處運行', levels:{beginner:12, intermediate:22, advanced:50}},
+  {id:'k8s',          label:'Kubernetes',   cat:'devops',      desc:'容器編排王者，雲原生應用的操作系統', levels:{beginner:5, intermediate:10, advanced:30}},
+  {id:'ci_cd',        label:'CI/CD',        cat:'devops',      desc:'持續整合與部署，自動化軟體交付流程', levels:{beginner:8, intermediate:15, advanced:40}},
+  {id:'terraform',    label:'Terraform',    cat:'devops',      desc:'基礎架構即程式碼，跨雲端部署利器', levels:{beginner:3, intermediate:8, advanced:25}},
+  {id:'aws',          label:'AWS',          cat:'devops',      desc:'全球最大雲端平台，服務最全的雲端生態', levels:{beginner:5, intermediate:10, advanced:35}},
+  {id:'linux',        label:'Linux',        cat:'devops',      desc:'伺服器世界的主宰，所有 DevOps 的基礎', levels:{beginner:15, intermediate:25, advanced:60}},
+
+  // AI / ML
+  {id:'pytorch',      label:'PyTorch',      cat:'aimmll',      desc:'Meta 開發的深度學習框架，研究與生產並重', levels:{beginner:3, intermediate:8, advanced:25}},
+  {id:'tensorflow',   label:'TensorFlow',   cat:'aimmll',      desc:'Google 的 ML 框架，從研究到部署全流程', levels:{beginner:3, intermediate:8, advanced:22}},
+  {id:'llm',          label:'LLM / Prompt', cat:'aimmll',      desc:'大型語言模型工程，Prompt Engineering 新技能', levels:{beginner:15, intermediate:25, advanced:40}},
+  {id:'rag',          label:'RAG',          cat:'aimmll',      desc:'檢索增強生成，結合知識庫的 AI 應用', levels:{beginner:2, intermediate:5, advanced:15}},
+  {id:'langchain',    label:'LangChain',    cat:'aimmll',      desc:'LLM 應用程式開發框架，鏈式組合 AI 能力', levels:{beginner:2, intermediate:5, advanced:15}},
+  {id:'vector_db',    label:'向量資料庫',    cat:'aimmll',      desc:'語意搜尋和相似性匹配的核心基礎設施', levels:{beginner:2, intermediate:5, advanced:12}},
+
+  // 行動開發
+  {id:'flutter',      label:'Flutter',      cat:'mobile',      desc:'Google 的跨平台 UI 工具包，一套代碼多平台', levels:{beginner:8, intermediate:15, advanced:35}},
+  {id:'react_native', label:'React Native', cat:'mobile',      desc:'用 React 開發原生行動應用，熱更新能力強', levels:{beginner:5, intermediate:12, advanced:30}},
+  {id:'ios_native',   label:'iOS Native',   cat:'mobile',      desc:'Swift + SwiftUI，Apple 生態的原生體驗', levels:{beginner:3, intermediate:8, advanced:25}},
+  {id:'android_native',label:'Android',     cat:'mobile',      desc:'Kotlin + Jetpack Compose，Google 生態的原生開發', levels:{beginner:3, intermediate:8, advanced:25}},
+
+  // UI/UX 設計
+  {id:'figma',        label:'Figma',        cat:'design',      desc:'協作式設計工具，UI/UX 團隊的標配', levels:{beginner:8, intermediate:15, advanced:30}},
+  {id:'responsive',   label:'響應式設計',    cat:'design',      desc:'一個設計適應所有螢幕，Mobile-first 思維', levels:{beginner:20, intermediate:25, advanced:45}},
+  {id:'a11y',         label:'無障礙設計',    cat:'design',      desc:'讓所有人都能使用，WCAG 標準實踐', levels:{beginner:5, intermediate:10, advanced:25}},
+
+  // 測試
+  {id:'jest',         label:'Jest',         cat:'testing',     desc:'JavaScript 測試框架，零配置開箱即用', levels:{beginner:5, intermediate:10, advanced:25}},
+  {id:'pytest',       label:'pytest',       cat:'testing',     desc:'Python 最強大的測試框架，fixture 機制靈活', levels:{beginner:3, intermediate:8, advanced:22}},
+  {id:'e2e',          label:'E2E Testing',  cat:'testing',     desc:'端到端測試，Cypress / Playwright 模擬真實使用者', levels:{beginner:3, intermediate:8, advanced:20}},
+
+  // 資安
+  {id:'owasp',        label:'OWASP',        cat:'security',    desc:'Web 應用安全風險的頂部十大，資安必學', levels:{beginner:5, intermediate:10, advanced:25}},
+  {id:'auth',         label:'OAuth/JWT',    cat:'security',    desc:'現代身分驗證標準，零信任架構的核心', levels:{beginner:5, intermediate:12, advanced:30}},
+];
+
+// Edges: [source, target, type]
+const EDGES = [
+  // 語言 → 框架/工具
+  ['javascript','react','use'],
+  ['javascript','vue','use'],
+  ['javascript','svelte','use'],
+  ['javascript','angular','use'],
+  ['javascript','nextjs','use'],
+  ['javascript','node','use'],
+  ['javascript','express','use'],
+  ['javascript','webpack','use'],
+  ['javascript','jest','use'],
+  ['javascript','html','base'],
+  ['javascript','css','base'],
+  ['javascript','tailwind','use'],
+  ['typescript','react','use'],
+  ['typescript','nextjs','use'],
+  ['typescript','typescript','use'],
+  ['python','django','use'],
+  ['python','flask','use'],
+  ['python','fastapi','use'],
+  ['python','pytorch','use'],
+  ['python','tensorflow','use'],
+  ['python','pytest','use'],
+  ['python','langchain','use'],
+  ['python','llm','use'],
+  ['python','rag','use'],
+  ['python','vector_db','use'],
+  ['go','gin','use'],
+  ['go','grpc','use'],
+  ['go','docker','use'],
+  ['rust','k8s','use'],
+  ['java','spring','use'],
+  ['java','grpc','use'],
+  ['java','mysql','use'],
+  ['csharp','unity','use'],
+  ['swift','ios_native','use'],
+  ['kotlin','android_native','use'],
+  ['dart','flutter','use'],
+  ['sql','postgres','query'],
+  ['sql','mysql','query'],
+  ['sql','sqlite','query'],
+  // 框架 → 資料庫
+  ['django','postgres','use'],
+  ['flask','postgres','use'],
+  ['fastapi','postgres','use'],
+  ['express','mongodb','use'],
+  ['spring','mysql','use'],
+  ['nextjs','postgres','use'],
+  ['nextjs','mongodb','use'],
+  // 資料庫關聯
+  ['postgres','redis','together'],
+  ['mongodb','redis','together'],
+  ['mysql','redis','together'],
+  // DevOps 關聯
+  ['docker','k8s','deploy'],
+  ['docker','linux','deploy'],
+  ['terraform','aws','deploy'],
+  ['ci_cd','docker','use'],
+  ['ci_cd','github_actions','use'],
+  ['linux','docker','use'],
+  ['linux','shell','base'],
+  ['linux','aws','use'],
+  // AI/ML 關聯
+  ['pytorch','tensorflow','compare'],
+  ['llm','rag','enable'],
+  ['llm','langchain','use'],
+  ['llm','vector_db','use'],
+  ['pytorch','llm','enable'],
+  ['tensorflow','llm','enable'],
+  // 行動開發
+  ['flutter','dart','use'],
+  ['flutter','ios_native','compile'],
+  ['flutter','android_native','compile'],
+  ['react_native','react','use'],
+  ['react_native','ios_native','compile'],
+  // UI/UX
+  ['figma','responsive','design'],
+  ['figma','a11y','design'],
+  ['responsive','css','implement'],
+  ['responsive','tailwind','implement'],
+  ['html','responsive','implement'],
+  // 資安
+  ['auth','owasp','follow'],
+  ['auth','jwt','implement'],
+  // 測試
+  ['jest','e2e','complement'],
+  ['pytest','e2e','complement'],
+  // 通用
+  ['markdown','docker','doc'],
+  ['shell','linux','base'],
+];
+
+// ============================================================
+// RENDERING
+// ============================================================
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H, dpr;
+let camX = 0, camY = 0, scale = 1;
+let nodes = [], edges = [];
+let selectedNode = null;
+let hoveredNode = null;
+let dragNode = null;
+let isPanning = false;
+let panStart = {x:0,y:0};
+let showLabels = true;
+let searchQuery = '';
+let animFrame = null;
+let instructionsEl = document.getElementById('instructions');
+
+// Build lookup
+const nodeMap = {};
+NODES.forEach(n => { nodeMap[n.id] = {...n, x:0, y:0, vx:0, vy:0, radius:0, visible:true }; });
+NODES.forEach(n => { nodes.push(nodeMap[n.id]); });
+edges = EDGES.map(e => ({...e, visible:true}));
+
+// Compute node sizes
+nodes.forEach(n => {
+  const related = EDGES.filter(e => (e.source===n.id||e.target===n.id)).length;
+  n.radius = 12 + Math.min(related * 2.5, 18);
+});
+
+// ============================================================
+// FORCE SIMULATION
+// ============================================================
+function simulate(){
+  const cx = W/2, cy = H/2;
+  const catKeys = Object.keys(CATEGORIES);
+  const catCount = catKeys.length;
+  const ringR = Math.min(W,H) * 0.18;
+
+  // Initial placement
+  nodes.forEach((n,i) => {
+    if(!n._init){
+      const catIdx = catKeys.indexOf(n.cat);
+      const angle = (catIdx / catCount) * Math.PI * 2 - Math.PI/2;
+      n.x = cx + Math.cos(angle) * ringR + (Math.random()-0.5)*60;
+      n.y = cy + Math.sin(angle) * ringR + (Math.random()-0.5)*60;
+      n._init = true;
+    }
+  });
+
+  const REPULSION = 4000;
+  const GRAVITY = 0.008;
+  const EDGE_LENGTH = 100;
+  const EDGE_STRENGTH = 0.04;
+  const DAMPING = 0.88;
+
+  for(let iter=0; iter<600; iter++){
+    // Repulsion
+    for(let i=0; i<nodes.length; i++){
+      for(let j=i+1; j<nodes.length; j++){
+        let dx = nodes[i].x - nodes[j].x;
+        let dy = nodes[i].y - nodes[j].y;
+        let dist = Math.sqrt(dx*dx+dy*dy) || 1;
+        let force = REPULSION / (dist*dist);
+        let fx = (dx/dist)*force;
+        let fy = (dy/dist)*force;
+        nodes[i].vx += fx; nodes[i].vy += fy;
+        nodes[j].vx -= fx; nodes[j].vy -= fy;
+      }
+    }
+    // Attraction along edges
+    edges.forEach(e => {
+      const s = nodeMap[e.source], t = nodeMap[e.target];
+      if(!s||!t) return;
+      let dx = t.x - s.x, dy = t.y - s.y;
+      let dist = Math.sqrt(dx*dx+dy*dy) || 1;
+      let force = (dist - EDGE_LENGTH) * EDGE_STRENGTH;
+      let fx = (dx/dist)*force, fy = (dy/dist)*force;
+      s.vx += fx; s.vy += fy;
+      t.vx -= fx; t.vy -= fy;
+    });
+    // Gravity to center (categories)
+    nodes.forEach(n => {
+      const catIdx = catKeys.indexOf(n.cat);
+      const angle = (catIdx / catCount) * Math.PI * 2 - Math.PI/2;
+      const tx = cx + Math.cos(angle) * ringR;
+      const ty = cy + Math.sin(angle) * ringR;
+      n.vx += (tx - n.x) * GRAVITY;
+      n.vy += (ty - n.y) * GRAVITY;
+    });
+    // Apply
+    nodes.forEach(n => {
+      n.vx *= DAMPING; n.vy *= DAMPING;
+      n.x += n.vx; n.y += n.vy;
+    });
+  }
+}
+
+// ============================================================
+// DRAWING
+// ============================================================
+function draw(){
+  ctx.clearRect(0,0,W,H);
+
+  // Background grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+  ctx.lineWidth = 1;
+  const gridSize = 60 * scale;
+  const offX = (-camX % gridSize + gridSize) % gridSize;
+  const offY = (-camY % gridSize + gridSize) % gridSize;
+  for(let x=offX; x<W; x+=gridSize){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=offY; y<H; y+=gridSize){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  ctx.save();
+  ctx.translate(W/2 + camX, H/2 + camY);
+  ctx.scale(scale, scale);
+
+  // Draw search glow effects
+  if(searchQuery){
+    nodes.forEach(n => {
+      if(n._matches){
+        ctx.save();
+        ctx.shadowBlur = 30;
+        ctx.shadowColor = CATEGORIES[n.cat].color;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.radius + 4, 0, Math.PI*2);
+        ctx.fillStyle = CATEGORIES[n.cat].color + '22';
+        ctx.fill();
+        ctx.restore();
+      }
+    });
+  }
+
+  // Draw edges
+  edges.forEach(e => {
+    const s = nodeMap[e.source], t = nodeMap[e.target];
+    if(!s||!t) return;
+    const alpha = (searchQuery && (!s._matches && !t._matches)) ? 0.06 : 0.2;
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(t.x, t.y);
+    ctx.strokeStyle = `rgba(150,150,200,${alpha})`;
+    ctx.lineWidth = e.type==='compare'? 1.5 : 1;
+    if(e.type==='compare') ctx.setLineDash([4,4]);
+    else ctx.setLineDash([]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Draw nodes
+  nodes.forEach(n => {
+    const cat = CATEGORIES[n.cat];
+    const dimmed = searchQuery && !n._matches;
+    const alpha = dimmed ? 0.15 : 1;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Glow
+    if(n === selectedNode || n === hoveredNode){
+      ctx.shadowBlur = 25;
+      ctx.shadowColor = cat.color;
+    }
+
+    // Node circle
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.radius, 0, Math.PI*2);
+    ctx.fillStyle = cat.color + (dimmed ? '44' : 'cc');
+    ctx.fill();
+
+    // Border
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = n === selectedNode ? 3 : (n === hoveredNode ? 2.5 : 1.5);
+    ctx.strokeStyle = n === selectedNode ? '#fff' : (n === hoveredNode ? cat.color : cat.color + '88');
+    ctx.stroke();
+
+    // Emoji label (only for language and big nodes)
+    if(n.radius > 16){
+      ctx.fillStyle = '#fff';
+      ctx.font = `${Math.max(10, n.radius*0.6)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cat.emoji, n.x, n.y);
+    }
+
+    // Text label
+    if(showLabels && !dimmed){
+      ctx.fillStyle = n === selectedNode || n === hoveredNode ? '#fff' : 'rgba(255,255,255,0.8)';
+      ctx.font = `${n.radius > 20 ? '12' : '10'}px 'Segoe UI', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(n.label, n.x, n.y + n.radius + 6);
+    }
+
+    ctx.restore();
+  });
+
+  ctx.restore();
+}
+
+// ============================================================
+// HIT TESTING
+// ============================================================
+function hitTest(mx, my){
+  const cx = (mx - W/2 - camX) / scale;
+  const cy = (my - H/2 - camY) / scale;
+  for(let i=nodes.length-1; i>=0; i--){
+    const n = nodes[i];
+    const dx = cx - n.x, dy = cy - n.y;
+    if(dx*dx + dy*dy <= (n.radius+4)*(n.radius+4)) return n;
+  }
+  return null;
+}
+
+// ============================================================
+// DETAIL PANEL
+// ============================================================
+function showDetail(node){
+  selectedNode = node;
+  const panel = document.getElementById('detail-panel');
+  const cat = CATEGORIES[node.cat];
+  panel.querySelector('.dp-name').textContent = cat.emoji + ' ' + node.label;
+  const catEl = panel.querySelector('.dp-cat');
+  catEl.textContent = cat.name;
+  catEl.style.background = cat.color + '22';
+  catEl.style.color = cat.color;
+  panel.querySelector('.dp-desc').textContent = node.desc;
+
+  // Levels
+  const levelsEl = panel.querySelector('.dp-levels');
+  const levelsHtml = ['beginner','intermediate','advanced'].map(key => {
+    const val = node.levels[key] || 0;
+    const maxVal = 100;
+    const pct = (val / maxVal * 100).toFixed(0);
+    const labels = {beginner:'初學者',intermediate:'進階',advanced:'專家'};
+    const colors = {beginner:'#81c784',intermediate:'#ffb74d',advanced:'#e57373'};
+    return `<div class="level-bar">
+      <span class="label">${labels[key]}</span>
+      <div style="flex:1;height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden">
+        <div style="width:${pct}%;height:100%;background:${colors[key]};border-radius:4px"></div>
+      </div>
+      <span class="pct">${pct}%</span>
+    </div>`;
+  }).join('');
+  levelsEl.innerHTML = `<h3>📊 技能等級</h3>` + levelsHtml;
+
+  // Related
+  const relatedEl = panel.querySelector('.dp-related');
+  const related = [];
+  EDGES.forEach(e => {
+    if(e.source === node.id) related.push({id:e.target, type:e.type});
+    if(e.target === node.id) related.push({id:e.source, type:e.type});
+  });
+  const relHtml = related.slice(0,12).map(r => {
+    const rn = nodeMap[r.id];
+    if(!rn) return '';
+    return `<div class="dp-related-item" data-id="${r.id}">
+      <div class="dot" style="background:${CATEGORIES[rn.cat].color}"></div>
+      <span>${CATEGORIES[rn.cat].emoji} ${rn.label}</span>
+      <span style="margin-left:auto;font-size:10px;color:var(--text-dim)">${r.type}</span>
+    </div>`;
+  }).join('');
+  relatedEl.innerHTML = `<h3>🔗 相關技能 (${related.length})</h3>` + relHtml;
+
+  // Click handler for related items
+  relatedEl.querySelectorAll('.dp-related-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const target = nodeMap[el.dataset.id];
+      if(target){
+        camX = -target.x * scale;
+        camY = -target.y * scale;
+        showDetail(target);
+      }
+    });
+  });
+
+  panel.classList.add('open');
+  draw();
+}
+
+function closeDetail(){
+  selectedNode = null;
+  document.getElementById('detail-panel').classList.remove('open');
+  draw();
+}
+
+document.getElementById('dp-close').addEventListener('click', closeDetail);
+
+// ============================================================
+// SEARCH
+// ============================================================
+document.getElementById('search-box').addEventListener('input', e => {
+  searchQuery = e.target.value.trim().toLowerCase();
+  nodes.forEach(n => {
+    n._matches = !searchQuery ||
+      n.label.toLowerCase().includes(searchQuery) ||
+      n.desc.includes(searchQuery) ||
+      CATEGORIES[n.cat].name.includes(searchQuery);
+  });
+  draw();
+});
+
+// ============================================================
+// CONTROLS
+// ============================================================
+document.getElementById('btn-reset').addEventListener('click', () => {
+  camX = 0; camY = 0; scale = 1;
+  draw();
+});
+
+document.getElementById('btn-labels').addEventListener('click', function(){
+  showLabels = !showLabels;
+  this.classList.toggle('active', showLabels);
+  draw();
+});
+
+// ============================================================
+// MOUSE / TOUCH EVENTS
+// ============================================================
+let mouseX = 0, mouseY = 0;
+
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const hit = hitTest(mx, my);
+
+  if(hit){
+    dragNode = hit;
+    canvas.style.cursor = 'grabbing';
+  } else {
+    isPanning = true;
+    panStart = {x: e.clientX - camX, y: e.clientY - camY};
+    canvas.style.cursor = 'grabbing';
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  mouseX = mx; mouseY = my;
+
+  const hit = hitTest(mx, my);
+
+  if(dragNode){
+    dragNode.x = (mx - W/2 - camX) / scale;
+    dragNode.y = (my - H/2 - camY) / scale;
+    draw();
+    return;
+  }
+
+  if(isPanning){
+    camX = e.clientX - panStart.x;
+    camY = e.clientY - panStart.y;
+    draw();
+    return;
+  }
+
+  const tooltip = document.getElementById('tooltip');
+  if(hit){
+    hoveredNode = hit;
+    canvas.style.cursor = 'pointer';
+    tooltip.querySelector('.tt-name').textContent = CATEGORIES[hit.cat].emoji + ' ' + hit.label;
+    tooltip.querySelector('.tt-name').style.color = CATEGORIES[hit.cat].color;
+    const catEl = tooltip.querySelector('.tt-cat');
+    catEl.textContent = CATEGORIES[hit.cat].name;
+    catEl.style.background = CATEGORIES[hit.cat].color + '22';
+    catEl.style.color = CATEGORIES[hit.cat].color;
+    tooltip.querySelector('.tt-desc').textContent = hit.desc;
+    const total = Object.values(hit.levels).reduce((a,b)=>a+b,0);
+    const avg = (total / Object.keys(hit.levels).length).toFixed(0);
+    tooltip.querySelector('.tt-level').textContent = `⭐ 綜合評分: ${avg}/100`;
+    tooltip.style.left = (e.clientX + 15) + 'px';
+    tooltip.style.top = (e.clientY - 10) + 'px';
+    tooltip.classList.add('show');
+    draw();
+  } else {
+    if(hoveredNode){ hoveredNode = null; draw(); }
+    tooltip.classList.remove('show');
+    canvas.style.cursor = 'default';
+  }
+});
+
+canvas.addEventListener('mouseup', () => {
+  dragNode = null;
+  isPanning = false;
+  canvas.style.cursor = 'default';
+});
+
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const hit = hitTest(mx, my);
+  if(hit){ showDetail(hit); }
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? 0.92 : 1.08;
+  const newScale = Math.max(0.2, Math.min(4, scale * delta));
+  // Zoom toward cursor
+  const mx = e.clientX - W/2;
+  const my = e.clientY - H/2;
+  camX = mx - (mx - camX) * (newScale / scale);
+  camY = my - (my - camY) * (newScale / scale);
+  scale = newScale;
+  draw();
+}, {passive:false});
+
+// Touch support
+let touches = [];
+let lastTouchDist = 0;
+let lastTouchCenter = null;
+
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  touches = Array.from(e.touches);
+  if(touches.length === 1){
+    const t = touches[0];
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitTest(t.clientX - rect.left, t.clientY - rect.top);
+    if(hit){
+      dragNode = hit;
+    } else {
+      isPanning = true;
+      panStart = {x: t.clientX - camX, y: t.clientY - camY};
+    }
+  } else if(touches.length === 2){
+    const d = Math.hypot(touches[1].clientX-touches[0].clientX, touches[1].clientY-touches[0].clientY);
+    lastTouchDist = d;
+    lastTouchCenter = {
+      x: (touches[0].clientX + touches[1].clientX)/2,
+      y: (touches[0].clientY + touches[1].clientY)/2
+    };
+  }
+}, {passive:false});
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  touches = Array.from(e.touches);
+  if(touches.length === 1 && dragNode){
+    const rect = canvas.getBoundingClientRect();
+    dragNode.x = (touches[0].clientX - rect.left - W/2 - camX) / scale;
+    dragNode.y = (touches[0].clientY - rect.top - H/2 - camY) / scale;
+    draw();
+  } else if(touches.length === 1 && isPanning){
+    camX = touches[0].clientX - panStart.x;
+    camY = touches[0].clientY - panStart.y;
+    draw();
+  } else if(touches.length === 2){
+    const d = Math.hypot(touches[1].clientX-touches[0].clientX, touches[1].clientY-touches[0].clientY);
+    const center = {
+      x: (touches[0].clientX + touches[1].clientX)/2,
+      y: (touches[0].clientY + touches[1].clientY)/2
+    };
+    if(lastTouchDist > 0){
+      const delta = d / lastTouchDist;
+      scale = Math.max(0.2, Math.min(4, scale * delta));
+      camX = center.x - W/2 - (center.x - W/2 - camX) * delta;
+      camY = center.y - H/2 - (center.y - H/2 - camY) * delta;
+    }
+    lastTouchDist = d;
+    lastTouchCenter = center;
+    draw();
+  }
+}, {passive:false});
+
+canvas.addEventListener('touchend', e => {
+  if(e.touches.length === 0){
+    dragNode = null;
+    isPanning = false;
+    lastTouchDist = 0;
+  }
+});
+
+// ============================================================
+// INIT
+// ============================================================
+function resize(){
+  const rect = canvas.getBoundingClientRect();
+  dpr = window.devicePixelRatio || 1;
+  W = rect.width; H = rect.height;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+function buildLegend(){
+  const legend = document.getElementById('legend');
+  let html = '<h3>📂 分類圖例</h3>';
+  Object.entries(CATEGORIES).forEach(([key, cat]) => {
+    const count = nodes.filter(n=>n.cat===key).length;
+    html += `<div class="legend-item"><div class="legend-dot" style="background:${cat.color}"></div>${cat.emoji} ${cat.name} (${count})</div>`;
+  });
+  legend.innerHTML = html;
+}
+
+function updateStats(){
+  document.getElementById('stat-nodes').textContent = nodes.length;
+  document.getElementById('stat-edges').textContent = edges.length;
+  document.getElementById('stat-cats').textContent = Object.keys(CATEGORIES).length;
+}
+
+// Init
+simulate();
+resize();
+buildLegend();
+updateStats();
+
+// Hide instructions after 5s
+setTimeout(() => { instructionsEl.style.opacity = '0'; }, 5000);
+
+// Handle window resize
+window.addEventListener('resize', () => { resize(); });
+
+// Center on first load
+camX = 0; camY = 0;
+draw();
+
+console.log('🌌 Developer Skills Universe loaded!');
+console.log(`  ${nodes.length} nodes, ${edges.length} edges, ${Object.keys(CATEGORIES).length} categories`);
+</script>
+</body>
+</html>
